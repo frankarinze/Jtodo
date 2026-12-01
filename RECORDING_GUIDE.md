@@ -1,4 +1,4 @@
-# Recording guide — repairing the TodoList props contract
+# Recording guide — repairing the TodoList 
 
 Target length: 20–25 minutes. Turn Cursor AI features off before you start.
 

@@ -3,14 +3,15 @@ import Dashboard from './pages/Dashboard.jsx';
 import CompletedTasks from './pages/CompletedTasks.jsx';
 import ImportedTasks from './pages/ImportedTasks.jsx';
 
-const SCREENS = {
-  dashboard: { label: 'Dashboard', render: () => <Dashboard /> },
-  completed: { label: 'Completed', render: () => <CompletedTasks /> },
-  imported: { label: 'Imported', render: () => <ImportedTasks /> },
-};
+const SCREENS = [
+  { key: 'dashboard', label: 'Dashboard', Screen: Dashboard },
+  { key: 'completed', label: 'Completed', Screen: CompletedTasks },
+  { key: 'imported', label: 'Imported', Screen: ImportedTasks },
+];
 
-export default function App() {
-  const [screen, setScreen] = useState('dashboard');
+const App = () => {
+  const [active, setActive] = useState('dashboard');
+  const current = SCREENS.find((screen) => screen.key === active);
 
   return (
     <main className="app">
@@ -18,19 +19,21 @@ export default function App() {
       <p className="app__sub">A read-only task list. Three screens, one shared list component.</p>
 
       <nav className="tabs">
-        {Object.entries(SCREENS).map(([key, { label }]) => (
+        {SCREENS.map((screen) => (
           <button
-            key={key}
+            key={screen.key}
             type="button"
-            onClick={() => setScreen(key)}
-            aria-current={screen === key ? 'page' : undefined}
+            onClick={() => setActive(screen.key)}
+            aria-current={screen.key === active ? 'page' : undefined}
           >
-            {label}
+            {screen.label}
           </button>
         ))}
       </nav>
 
-      {SCREENS[screen].render()}
+      {current && <current.Screen />}
     </main>
   );
-}
+};
+
+export default App;
