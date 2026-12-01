@@ -1,11 +1,15 @@
 import TodoList from '../components/TodoList.jsx';
+import { parseTodos } from '../utils/parseTodos.js';
 import { importedTasks } from '../data/importedTasks.js';
 
 export default function ImportedTasks() {
+  const { todos, rejected } = parseTodos(importedTasks);
+
   return (
     <section className="panel">
       <h2 className="panel__name">Imported</h2>
-      <TodoList todos={importedTasks} />
+      <TodoList todos={todos} />
+      {rejected > 0 && <p className="note">{rejected} record(s) rejected.</p>}
     </section>
   );
 }

@@ -1,16 +1,16 @@
 /**
- * Shared, read-only task list.
+ * Shared, read-only task list. Approach A: it only ever receives canonical
+ * todos, so it knows nothing about _id, text or done.
  *
- * Contract (as originally written): `todos` is an array of records with
- * `id`, `title` and `completed`.
+ * @param {{ todos: import('../utils/parseTodos.js').Todo[] }} props
  */
 export default function TodoList({ todos }) {
   return (
     <ul className="todo-list">
       {todos.map((todo) => (
-        <li key={todo.id} data-completed={String(Boolean(todo.completed))}>
+        <li key={todo.id} data-completed={String(todo.completed)}>
           <span>{todo.title}</span>
-          <span className="badge" data-completed={String(Boolean(todo.completed))}>
+          <span className="badge" data-completed={String(todo.completed)}>
             {todo.completed ? 'Done' : 'Open'}
           </span>
         </li>
