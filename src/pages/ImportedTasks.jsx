@@ -2,7 +2,7 @@ import TodoList from '../components/TodoList.jsx';
 import { parseTodos } from '../utils/parseTodos.js';
 import { importedTasks } from '../data/importedTasks.js';
 
-export default function ImportedTasks() {
+const ImportedTasks = () => {
   const { todos, rejected } = parseTodos(importedTasks);
 
   return (
@@ -12,4 +12,6 @@ export default function ImportedTasks() {
       {rejected > 0 && <p className="note">{rejected} record(s) rejected.</p>}
     </section>
   );
-}
+};
+
+export default ImportedTasks;

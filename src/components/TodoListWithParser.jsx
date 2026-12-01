@@ -1,11 +1,8 @@
 import { parseTodos } from '../utils/parseTodos.js';
 
-/**
- * Approach B: the shared component takes raw data and parses it itself.
- *
- * @param {{ data: unknown }} props
- */
-export default function TodoListWithParser({ data }) {
+// Approach B: the shared component takes raw data and parses it itself.
+/** @param {{ data: any }} props */
+const TodoListWithParser = ({ data }) => {
   const { todos, rejected } = parseTodos(data);
 
   return (
@@ -23,4 +20,6 @@ export default function TodoListWithParser({ data }) {
       {rejected > 0 && <p className="note">{rejected} record(s) rejected.</p>}
     </>
   );
-}
+};
+
+export default TodoListWithParser;

@@ -2,7 +2,7 @@ import TodoList from '../components/TodoList.jsx';
 import { parseTodos } from '../utils/parseTodos.js';
 import { dashboardTasks } from '../data/dashboardTasks.js';
 
-export default function Dashboard() {
+const Dashboard = () => {
   const { todos } = parseTodos(dashboardTasks);
 
   return (
@@ -11,4 +11,6 @@ export default function Dashboard() {
       <TodoList todos={todos} />
     </section>
   );
-}
+};
+
+export default Dashboard;
