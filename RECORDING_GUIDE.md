@@ -1,124 +1,160 @@
-# Recording guide — repairing the TodoList 
+# Recording guide — the races behind one shared task list
 
-Target length: 20–25 minutes. Turn Cursor AI features off before you start.
+Target length **20–22 minutes**. Four phases, three judgment calls, nothing else.
+Turn Cursor's AI features **off** before you hit record and say so once, on camera.
 
 Two branches:
 
-- `main` — the app as it exists today, with the broken contract. **Record from here.**
+- `main` — the app as it is today, with all three bugs live. **Record from here.**
 - `solution/complete` — the finished result. Safety net only; do not open it on camera.
 
-Before you hit record: `npm install`, `npm run dev`, confirm http://localhost:5173 loads,
-then close the terminal tabs you do not need. Keep this guide on a second screen.
+Before recording: `npm install`, `npm run dev`, confirm <http://localhost:5173> loads the
+Dashboard, open the browser console, and keep this guide on a second screen.
+
+---
+
+## What the starting state contains
+
+Every screen reads its source through a simulated delay. The delays are what make the
+races reproducible, so know them:
+
+| Source | Loader | Delay | Shape |
+| --- | --- | --- | --- |
+| Dashboard | `loadDashboardTasks` | 120 ms | `[{ id, title, completed }]` |
+| Completed | `loadCompletedTasks` | 250 ms | `[{ id, title, isCompleted }]` |
+| Imported | `loadImportedTasks` | 600 ms | `{ tasks: [{ _id, text, done: "true" }] }` |
+| Dashboard **Sync** button | both of the above | 900 ms | — |
+
+Dashboard is an "all tasks" screen: it loads **our** tasks and the **imported** ones
+together. Their IDs come from separate auto-increment columns, so they overlap:
+
+| ID | Our record | Their record |
+| --- | --- | --- |
+| 101 | Buy fabric for the next collection (open) | Confirm measurements with atelier (done) |
+| 103 | Confirm client measurements (done) | Confirm client measurements (`done: "false"`) |
+
+All three screens write into one store, `src/state/taskStore.jsx`, and rows can be ticked
+off in place.
 
 ---
 
 ## Opening — 1 min
 
-Say what the app is: a read-only task list with three screens — Dashboard, Completed,
-Imported — all rendering through one shared `TodoList`. Say what you are investigating:
-whether every caller passes the shape that component actually expects.
+Say what the app is and what you are hunting: three async sources behind one shared
+`TodoList`, and nothing in the code deciding **which payload is allowed to win**. Say the
+three failures you expect and that none of them throws.
 
-## Phase 1 — Investigation (4 min)
+## Phase 1 — Audit and reproduction (6 min)
 
-Open `src/components/TodoList.jsx`. Read the contract out loud: it maps `todos`, keys on
-`todo.id`, prints `todo.title`, branches on `todo.completed`.
-
-Now open each caller and note what it really sends:
-
-| Caller | File | Shape it passes |
-| --- | --- | --- |
-| Dashboard | `src/data/dashboardTasks.js` | `[{ id, title, completed }]` |
-| Completed | `src/data/completedTasksFeed.js` | `[{ id, title, isCompleted }]` |
-| Imported | `src/data/importedTasks.js` | `{ tasks: [{ _id, text, done: "true" }] }` |
-
-Point out that only one of the three matches the contract, and that `done` is a *string*.
-
-## Phase 2 — Reproduction (3 min)
-
-In the browser, click through the tabs:
-
-- **Dashboard** — correct.
-- **Completed** — every row says OPEN, including two that are finished. Nothing errors.
-  This is the dangerous one: wrong information, silently.
-- **Imported** — blank screen. Open the console: `TypeError: todos.map is not a function`.
-
-Say the diagnosis: `TodoList` has no contract anyone is forced to honour, so one caller
-crashes and one lies.
-
-## Phase 3 — Approach A: parse at the parent (5 min)
-
-Create `src/utils/parseTodos.js`. Write the typedef first, then the function. The policy,
-say it out loud as you write it:
-
-1. Top level must be an array or `{ tasks: [...] }`, otherwise return an empty list.
-2. A record with no usable `id` or no non-empty title is skipped.
-3. Missing completion status means `false`.
-4. `"true"` / `"false"` convert; anything ambiguous like `"yes"` rejects the record
-   rather than being guessed at.
-5. Return `rejected` so the caller can see what was dropped.
-
-Then wire the parents, one line each:
+Open `src/state/taskStore.jsx` first. Read the two lines that cause everything:
 
 ```js
-const { todos } = parseTodos(dashboardTasks);
-return <TodoList todos={todos} />;
+const ingest = (records) => setTasks(normalize(records));   // last writer wins
+byId.set(id, { ... });                                      // de-duplicates on a raw id
 ```
 
-Do Dashboard, Completed, Imported. Add `{rejected > 0 && ...}` on Imported only.
-Back in the browser: Completed now shows DONE correctly, Imported renders three rows
-and reports 2 rejected. Say which two and why (no title; `done: "yes"`).
+Then reproduce each one in the browser. Keep the console open the whole time — the point
+is that it stays empty.
 
-## Phase 4 — Approach B: parse inside the component (4 min)
+**1. A toggle is lost.** On Dashboard, click **Sync**, then immediately untick
+*Prepare invoice*. Wait. At 900 ms the row ticks itself back to Done. The user's change
+is gone, no error.
 
-Create `src/components/TodoListWithParser.jsx` taking `{ data }` and calling the same
-parser itself. Add `src/pages/ImportedTasksB.jsx` passing the raw import, and a fourth
-tab in `App.jsx`. Show both Imported tabs rendering identically.
+**2. A dead screen's payload lands on the live one.** On Dashboard, click **Sync**, then
+switch to **Completed** before it resolves. Completed draws its three rows at 250 ms;
+at 900 ms Dashboard's payload replaces them. You are now looking at Dashboard's rows under
+the **Completed** header. Point out the tab-to-tab version is the same bug: Imported
+(600 ms) → Completed (250 ms) resolves out of order.
 
-## Phase 5 — Verification (4 min)
+**3. A record is silently replaced.** Reload Dashboard and count. Nine records go in
+(three ours, six theirs) and **seven rows** come out. *Buy fabric for the next collection*
+is nowhere — their 101 overwrote ours. Note the blank row (record `_id: 106` has no text)
+and that *Reorder thread* says Done from `done: "yes"`, because a non-empty string is
+truthy. Say the line out loud: **the console is clean for all three.**
 
-Add `tsconfig.json` with `allowJs`, `checkJs`, `strict`, `noEmit`, `jsx: react-jsx`, and
-give `TodoList` its JSDoc props type:
+## Phase 2 — The three decisions (3 min)
 
-```js
-/** @param {{ todos: import('../utils/parseTodos.js').Todo[] }} props */
+State each decision and the reason. Do not implement yet.
+
+**Call 1 — the lost update.** Fence by request epoch, or track per-task dirty state?
+Epoch fencing alone would discard the whole payload including rows the user never touched.
+**Decision:** mark the toggled key dirty and reconcile — incoming rows win on everything
+except a completion the user changed here.
+
+**Call 2 — the stale screen.** Effect cleanup, or a token checked at the commit point?
+Cleanup handles unmount; it does not help when the same screen fires a second read.
+**Decision:** both. Cleanup cancels on unmount, and a monotonic request id plus the active
+view are checked at the moment of commit.
+
+**Call 3 — the colliding IDs (depends on 1 and 2).** Namespace by source, or merge to one
+canonical record? 101 is two unrelated tasks from two auto-increment columns, so merging
+them would lose data.
+**Decision:** namespace — `dashboard:101` and `imported:101`. Keep `sourceId` so a real
+cross-source match stays possible later.
+
+## Phase 3 — The refactor, AI off (6 min)
+
+Four files, in this order:
+
+1. **`src/utils/parseTodos.js`** — the canonical `Todo` (`key`, `source`, `sourceId`,
+   `title`, `completed`), `parseTodos(input, source)`, and `mergeSources`. Say the policy
+   as you write it: array or `{ tasks }` only; no usable ID or no title → dropped;
+   missing completion → `false`; `"true"`/`"false"` convert; anything else like `"yes"`
+   is **rejected, not guessed**, and counted.
+2. **`src/state/taskStore.jsx`** — `beginLoad(view)` returns `{ id, view }` and clears the
+   list when the screen changes; `commit(token, parsed)` refuses a token that is not the
+   newest read for the active view; `toggle(key)` marks the key dirty; `reconcile` holds
+   dirty completions and lets everything else through.
+3. **`src/state/useSourceLoad.js`** — one hook every screen uses: begin, read, bail if
+   cancelled, commit, and return the cancel function as effect cleanup.
+4. **`src/components/TodoList.jsx`** — keys on `todo.key`, takes `onToggle(key)`, and
+   gets a real props type. It never sees `_id`, `text`, `done` or `isCompleted`.
+
+Then the three pages, which become four lines each.
+
+Back in the browser, re-run all three reproductions from Phase 1 and show them fixed:
+the toggle holds through Sync, Completed stays Completed, and Dashboard now renders
+**seven rows with both 101s present** and reports `2 record(s) rejected.`
+
+## Phase 4 — Verification (4 min)
+
+```bash
+npx tsc --noEmit
 ```
 
-Run `npx tsc --noEmit`. It passes. Now demonstrate what the contract buys you: temporarily
-change `ImportedTasks` back to `<TodoList todos={importedTasks} />` and run it again —
+Clean, `strict`, no `any`. Now show what the contract buys you: temporarily pass the raw
+envelope, `<TodoList todos={importedTasks} />`, and run it again —
 
 ```
 error TS2740: Type '{ tasks: ... }' is missing the following properties from type 'Todo[]'
 ```
 
-Undo that. That error is the whole point: the call site is now checked at compile time.
+Undo that. The bad call site is caught at compile time, not at runtime.
 
-Then the tests. `src/utils/parseTodos.test.js` covers the fixtures in
-`src/data/fixtures.js` — standard array, legacy envelope, missing completion, missing
-title, `"yes"`, unrecognised top level. `src/__tests__/callers.test.jsx` is the regression
-proof: it asserts the exact titles, order and completion state each screen renders, and
-that both approaches produce identical output. `npm test` — 10 passing.
+```bash
+npm test
+```
 
-## Phase 6 — Decision (2 min)
+**17 passing.** Walk the three files briefly:
 
-Choose **Approach A**, parsing at the parent/data boundary, and justify it with what is
-on screen:
+- `src/utils/parseTodos.test.js` — the drop policy, and that two sources numbering a task
+  101 produce two keys and two records.
+- `src/__tests__/races.test.jsx` — fake timers. A toggle during a 900 ms Sync survives
+  while untouched rows still take the payload; a read orphaned by a screen switch never
+  lands; colliding IDs keep separate state.
+- `src/__tests__/callers.test.jsx` — the regression proof: exact titles, order and
+  completion for each screen.
 
-- `TodoList` never learns about `_id`, `text`, `done` or `isCompleted`; the parser does.
-- The typed props catch a bad call site at compile time. Approach B takes `unknown`, so
-  it cannot — it has to discover the problem at runtime instead.
-- Each parent owns its own data source, which is where the format difference actually
-  comes from. A new source means a new branch in the parser, not a new prop shape.
-- Approach B is the better choice only where a component is handed data it cannot control
-  — a plugin boundary, or an untyped third-party payload. That is not this app.
+Say the before/after plainly: **the three race assertions fail on `main` as assertion
+failures — not exceptions.** Nothing crashed before the fix; the tests are the only thing
+that noticed.
 
-Say what the tests proved: no existing screen changed its titles or order; Completed's
-completion state was repaired; Imported stopped crashing; malformed records are dropped
-by a stated policy and counted, not silently swallowed.
+## Close — 1 min
 
-## Epilogue — 1 min
-
-Recap: one shared component, one contract, one parser, four files changed, and the
-evidence — strict typecheck green, 10 tests green, every caller still rendering.
+One sentence per decision: dirty-state reconcile for the lost update, epoch plus active
+view for the stale payload, source-namespaced identity for the collision. Then the
+evidence: typecheck clean, 17 tests green, no title, order or legitimate completion
+changed, and malformed records dropped by a stated policy and counted.
 
 ---
 
@@ -126,6 +162,12 @@ evidence — strict typecheck green, 10 tests green, every caller still renderin
 
 ```bash
 npm run dev
+```
+
+```bash
 npx tsc --noEmit
+```
+
+```bash
 npm test
 ```
