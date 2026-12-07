@@ -1,15 +1,19 @@
+import { useEffect } from 'react';
 import TodoList from '../components/TodoList.jsx';
-import { parseTodos } from '../utils/parseTodos.js';
-import { importedTasks } from '../data/importedTasks.js';
+import { useTaskStore } from '../state/taskStore.jsx';
+import { loadImportedTasks } from '../data/importedTasks.js';
 
 const ImportedTasks = () => {
-  const { todos, rejected } = parseTodos(importedTasks);
+  const { tasks, ingest, toggle } = useTaskStore();
+
+  useEffect(() => {
+    loadImportedTasks().then((payload) => ingest(payload.tasks));
+  }, []);
 
   return (
     <section className="panel">
       <h2 className="panel__name">Imported</h2>
-      <TodoList todos={todos} />
-      {rejected > 0 && <p className="note">{rejected} record(s) rejected.</p>}
+      <TodoList todos={tasks} onToggle={toggle} />
     </section>
   );
 };

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Dashboard from './pages/Dashboard.jsx';
 import CompletedTasks from './pages/CompletedTasks.jsx';
 import ImportedTasks from './pages/ImportedTasks.jsx';
-import ImportedTasksB from './pages/ImportedTasksB.jsx';
+import { TaskStoreProvider } from './state/taskStore.jsx';
 
 const SCREENS = [
   { key: 'dashboard', label: 'Dashboard', Screen: Dashboard },
@@ -16,25 +16,27 @@ const App = () => {
   const current = SCREENS.find((screen) => screen.key === active);
 
   return (
-    <main className="app">
-      <h1 className="app__title">My Tasks</h1>
-      <p className="app__sub">A read-only task list. Four screens, one shared list component.</p>
+    <TaskStoreProvider>
+      <main className="app">
+        <h1 className="app__title">My Tasks</h1>
+        <p className="app__sub">Three screens, one shared list component, one store.</p>
 
-      <nav className="tabs">
-        {SCREENS.map((screen) => (
-          <button
-            key={screen.key}
-            type="button"
-            onClick={() => setActive(screen.key)}
-            aria-current={screen.key === active ? 'page' : undefined}
-          >
-            {screen.label}
-          </button>
-        ))}
-      </nav>
+        <nav className="tabs">
+          {SCREENS.map((screen) => (
+            <button
+              key={screen.key}
+              type="button"
+              onClick={() => setActive(screen.key)}
+              aria-current={screen.key === active ? 'page' : undefined}
+            >
+              {screen.label}
+            </button>
+          ))}
+        </nav>
 
-      {current && <current.Screen />}
-    </main>
+        {current && <current.Screen />}
+      </main>
+    </TaskStoreProvider>
   );
 };
 

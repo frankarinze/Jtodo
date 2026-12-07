@@ -1,11 +1,14 @@
-// Shared, read-only task list.
-// Approach A: it only ever receives canonical todos, so it knows nothing
-// about _id, text or done.
-/** @param {{ todos: import('../utils/parseTodos.js').Todo[] }} props */
-const TodoList = ({ todos }) => (
+// Shared task list. Every screen renders through this.
+const TodoList = ({ todos, onToggle }) => (
   <ul className="todo-list">
     {todos.map((todo) => (
       <li key={todo.id} data-completed={String(todo.completed)}>
+        <input
+          type="checkbox"
+          checked={Boolean(todo.completed)}
+          onChange={() => onToggle(todo.id)}
+          aria-label={todo.title}
+        />
         <span>{todo.title}</span>
         <span className="badge" data-completed={String(todo.completed)}>
           {todo.completed ? 'Done' : 'Open'}
