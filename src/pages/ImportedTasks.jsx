@@ -1,19 +1,26 @@
-import { useEffect } from 'react';
+import { useCallback } from 'react';
 import TodoList from '../components/TodoList.jsx';
 import { useTaskStore } from '../state/taskStore.jsx';
+import { useSourceLoad } from '../state/useSourceLoad.js';
+import { parseTodos } from '../utils/parseTodos.js';
 import { loadImportedTasks } from '../data/importedTasks.js';
 
 const ImportedTasks = () => {
-  const { tasks, ingest, toggle } = useTaskStore();
+  const { todos, rejected, toggle } = useTaskStore();
 
-  useEffect(() => {
-    loadImportedTasks().then((payload) => ingest(payload.tasks));
-  }, []);
+  /** @type {(options?: { delay?: number }) => Promise<import('../utils/parseTodos.js').ParsedTodos>} */
+  const read = useCallback(
+    async (options) => parseTodos(await loadImportedTasks(options), 'imported'),
+    []
+  );
+
+  useSourceLoad('imported', read);
 
   return (
     <section className="panel">
       <h2 className="panel__name">Imported</h2>
-      <TodoList todos={tasks} onToggle={toggle} />
+      <TodoList todos={todos} onToggle={toggle} />
+      {rejected > 0 && <p className="note">{rejected} record(s) rejected.</p>}
     </section>
   );
 };

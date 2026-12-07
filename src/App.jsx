@@ -8,7 +8,6 @@ const SCREENS = [
   { key: 'dashboard', label: 'Dashboard', Screen: Dashboard },
   { key: 'completed', label: 'Completed', Screen: CompletedTasks },
   { key: 'imported', label: 'Imported', Screen: ImportedTasks },
-  { key: 'importedB', label: 'Imported (B)', Screen: ImportedTasksB },
 ];
 
 const App = () => {

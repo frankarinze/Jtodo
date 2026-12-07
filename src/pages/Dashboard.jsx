@@ -1,37 +1,39 @@
-import { useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import TodoList from '../components/TodoList.jsx';
 import { useTaskStore } from '../state/taskStore.jsx';
+import { useSourceLoad } from '../state/useSourceLoad.js';
+import { mergeSources } from '../utils/parseTodos.js';
 import { loadDashboardTasks } from '../data/dashboardTasks.js';
 import { loadImportedTasks } from '../data/importedTasks.js';
 
-// "All tasks": this screen shows our own tasks plus anything carried over
-// from the system we migrated from.
+// "All tasks": our own tasks plus anything carried over from the old system.
+// Both number a task 101, so this is the screen where identity matters.
 const Dashboard = () => {
-  const { tasks, ingest, toggle } = useTaskStore();
-  const [syncing, setSyncing] = useState(false);
+  const { todos, rejected, toggle } = useTaskStore();
 
-  const load = ({ delay } = {}) => {
-    setSyncing(true);
-    Promise.all([
-      loadDashboardTasks(delay ? { delay } : undefined),
-      loadImportedTasks(delay ? { delay } : undefined),
-    ]).then(([own, imported]) => {
-      ingest([...own, ...imported.tasks]);
-      setSyncing(false);
-    });
-  };
+  /** @type {(options?: { delay?: number }) => Promise<import('../utils/parseTodos.js').ParsedTodos>} */
+  const read = useCallback(async (options) => {
+    const [own, imported] = await Promise.all([
+      loadDashboardTasks(options),
+      loadImportedTasks(options),
+    ]);
 
-  useEffect(() => {
-    load();
+    return mergeSources([
+      { source: 'dashboard', input: own },
+      { source: 'imported', input: imported },
+    ]);
   }, []);
+
+  const { pending, reload } = useSourceLoad('dashboard', read);
 
   return (
     <section className="panel">
       <h2 className="panel__name">Dashboard</h2>
-      <button type="button" onClick={() => load({ delay: 900 })} disabled={syncing}>
-        {syncing ? 'Syncing…' : 'Sync'}
+      <button type="button" onClick={() => reload({ delay: 900 })} disabled={pending}>
+        {pending ? 'Syncing…' : 'Sync'}
       </button>
-      <TodoList todos={tasks} onToggle={toggle} />
+      <TodoList todos={todos} onToggle={toggle} />
+      {rejected > 0 && <p className="note">{rejected} record(s) rejected.</p>}
     </section>
   );
 };

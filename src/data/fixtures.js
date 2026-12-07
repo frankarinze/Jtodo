@@ -1,7 +1,13 @@
 // Messy inputs, used by the tests only.
-export const standard = [{ id: 1, title: 'Buy fabric', completed: false }];
-export const legacy = { tasks: [{ _id: '4', text: 'Prepare invoice', done: 'true' }] };
-export const noCompleted = [{ id: 5, title: 'Chase the courier' }];
-export const noTitle = [{ id: 6, completed: true }];
-export const ambiguous = [{ id: 8, title: 'Reorder thread', completed: 'yes' }];
+export const standard = [{ id: 101, title: 'Buy fabric', completed: false }];
+export const legacy = { tasks: [{ _id: '104', text: 'Prepare invoice', done: 'true' }] };
+export const noCompleted = [{ id: 105, title: 'Chase the courier' }];
+export const noTitle = [{ id: 106, completed: true }];
+export const ambiguous = [{ id: 108, title: 'Reorder thread', completed: 'yes' }];
 export const notAList = { rows: [] };
+
+// The same number used by two sources for two different tasks.
+export const collidingOurs = [{ id: 101, title: 'Buy fabric', completed: false }];
+export const collidingTheirs = {
+  tasks: [{ _id: '101', text: 'Confirm measurements with atelier', done: 'true' }],
+};
