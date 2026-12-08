@@ -28,7 +28,7 @@ afterEach(() => {
 describe('what each screen renders', () => {
   it('Dashboard shows our tasks then the imported ones, and counts what it dropped', async () => {
     render(<App />);
-    await advance(700);
+    await advance(1500);
 
     expect(rendered()).toEqual([
       { title: 'Buy fabric for the next collection', completed: false },
@@ -44,7 +44,7 @@ describe('what each screen renders', () => {
 
   it('Completed reads isCompleted, so finished rows say Done', async () => {
     render(<App />);
-    await advance(700);
+    await advance(1500);
     fireEvent.click(screen.getByRole('button', { name: 'Completed' }));
     await advance(300);
 
@@ -58,9 +58,9 @@ describe('what each screen renders', () => {
 
   it('Imported renders the envelope and reports the two it could not read', async () => {
     render(<App />);
-    await advance(700);
+    await advance(1500);
     fireEvent.click(screen.getByRole('button', { name: 'Imported' }));
-    await advance(700);
+    await advance(1500);
 
     expect(rendered()).toEqual([
       { title: 'Confirm measurements with atelier', completed: true },

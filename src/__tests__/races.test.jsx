@@ -2,9 +2,9 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App.jsx';
 
-// Source delays: dashboard 120ms, completed 250ms, imported 600ms,
-// and an explicit Sync is 900ms. Every window below is deliberate.
-const SETTLED = 700;
+// Source delays: dashboard 120ms, completed 250ms, imported 1400ms,
+// and an explicit Sync is 3500ms. Every window below is deliberate.
+const SETTLED = 1500;
 
 /** @param {number} ms */
 const advance = async (ms) => {
@@ -37,8 +37,8 @@ describe('a toggle made while a read is in flight', () => {
     fireEvent.click(row('Prepare invoice (imported)'));
     expect(row('Prepare invoice (imported)').checked).toBe(false);
 
-    // The 900ms payload still says this task is done.
-    await advance(1000);
+    // The 3500ms payload still says this task is done.
+    await advance(4000);
 
     expect(row('Prepare invoice (imported)').checked).toBe(false);
   });
@@ -49,7 +49,7 @@ describe('a toggle made while a read is in flight', () => {
 
     fireEvent.click(tab('Sync'));
     fireEvent.click(row('Prepare invoice (imported)'));
-    await advance(1000);
+    await advance(4000);
 
     expect(row('Confirm client measurements (dashboard)').checked).toBe(true);
     expect(row('Contact the production team (dashboard)').checked).toBe(false);
@@ -63,7 +63,7 @@ describe('a read left in flight by a screen switch', () => {
     await advance(SETTLED);
 
     fireEvent.click(tab('Imported'));
-    await advance(100); // the 600ms imported read is still open
+    await advance(200); // the 1400ms imported read is still open
     fireEvent.click(tab('Completed'));
     await advance(2000); // both reads resolve
 

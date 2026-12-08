@@ -14,7 +14,7 @@ export const importedTasks = {
 };
 
 /** Simulates the import read. This is the slow one. */
-export const loadImportedTasks = ({ delay = 600 } = {}) =>
+export const loadImportedTasks = ({ delay = 1400 } = {}) =>
   new Promise((resolve) => {
     setTimeout(() => resolve(importedTasks), delay);
   });

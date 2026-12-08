@@ -29,7 +29,7 @@ const Dashboard = () => {
   return (
     <section className="panel">
       <h2 className="panel__name">Dashboard</h2>
-      <button type="button" onClick={() => reload({ delay: 900 })} disabled={pending}>
+      <button type="button" onClick={() => reload({ delay: 3500 })} disabled={pending}>
         {pending ? 'Syncing…' : 'Sync'}
       </button>
       <TodoList todos={todos} onToggle={toggle} />
