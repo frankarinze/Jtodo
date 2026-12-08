@@ -22,8 +22,10 @@ races reproducible, so know them:
 | --- | --- | --- | --- |
 | Dashboard | `loadDashboardTasks` | 120 ms | `[{ id, title, completed }]` |
 | Completed | `loadCompletedTasks` | 250 ms | `[{ id, title, isCompleted }]` |
-| Imported | `loadImportedTasks` | 600 ms | `{ tasks: [{ _id, text, done: "true" }] }` |
-| Dashboard **Sync** button | both of the above | 900 ms | — |
+| Imported | `loadImportedTasks` | 1.4 s | `{ tasks: [{ _id, text, done: "true" }] }` |
+| Dashboard **Sync** button | both of the above | 3.5 s | — |
+
+Imported and Sync are deliberately slow — that's the window you click into on camera.
 
 Dashboard is an "all tasks" screen: it loads **our** tasks and the **imported** ones
 together. Their IDs come from separate auto-increment columns, so they overlap:
@@ -56,21 +58,26 @@ byId.set(id, { ... });                                      // de-duplicates on 
 Then reproduce each one in the browser. Keep the console open the whole time — the point
 is that it stays empty.
 
-**1. A toggle is lost.** On Dashboard, click **Sync**, then immediately untick
-*Prepare invoice*. Wait. At 900 ms the row ticks itself back to Done. The user's change
-is gone, no error.
+**1. A toggle is lost.** On Dashboard, click **Sync**, then — you have about 3.5
+seconds — untick *Prepare invoice*. Wait. The row ticks itself back to Done. The user's
+change is gone, no error.
 
 **2. A dead screen's payload lands on the live one.** On Dashboard, click **Sync**, then
-switch to **Completed** before it resolves. Completed draws its three rows at 250 ms;
-at 900 ms Dashboard's payload replaces them. You are now looking at Dashboard's rows under
-the **Completed** header. Point out the tab-to-tab version is the same bug: Imported
-(600 ms) → Completed (250 ms) resolves out of order.
+switch to **Completed** before it resolves (again, about 3.5 seconds of room). Completed
+draws its three rows at 250 ms; once Sync resolves, Dashboard's payload replaces them. You
+are now looking at Dashboard's rows under the **Completed** header. Point out the
+tab-to-tab version is the same bug: click **Imported**, then within ~1.4 s click
+**Completed** before Imported's read resolves — same overwrite, no Sync needed.
 
 **3. A record is silently replaced.** Reload Dashboard and count. Nine records go in
 (three ours, six theirs) and **seven rows** come out. *Buy fabric for the next collection*
-is nowhere — their 101 overwrote ours. Note the blank row (record `_id: 106` has no text)
-and that *Reorder thread* says Done from `done: "yes"`, because a non-empty string is
-truthy. Say the line out loud: **the console is clean for all three.**
+is nowhere — their 101 overwrote ours. Note the blank row (record `_id: 106` has no text),
+and look closely at two rows that say **Done but aren't styled as done** — *Confirm client
+measurements* (`done: "false"`) and *Reorder thread* (`done: "yes"`). Neither string equals
+the literal `"true"` the styling checks for, but both are non-empty — so JavaScript treats
+them as truthy. The checkbox, the label text, and the badge colour each read that same bad
+value differently, and all three disagree on the same row. Say the line out loud: **the
+console is clean for all three bugs.**
 
 ## Phase 2 — The three decisions (3 min)
 
