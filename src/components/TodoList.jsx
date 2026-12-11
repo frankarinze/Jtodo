@@ -37,8 +37,7 @@ export default TodoList;
 /* ══ END CURRENT ══════════════════════════════════════════════════════════ */
 
 /* ══ PHASE 3 FIX ═══════════════════════════════════════════════════════════
-   To enable: delete CURRENT above, then select the commented block below and
-   press ⌘/.
+   To enable: delete CURRENT above, then select the commented block below for the solution to reflect/.
 
    The component barely changes, and that is the point. It takes `todo.key`
    instead of `todo.id`, and `completed` is already a real boolean by the time
@@ -46,9 +45,6 @@ export default TodoList;
    fallback, no decision about what a missing field means. All of that now
    happens once, in parseTodos. The prop type is what enforces it: a Todo
    either has a boolean, or it never got this far.
-
-   The source label and the id in the aria-label are for us, not decoration —
-   they are how the two 101s are told apart on camera and in the tests.
    ═════════════════════════════════════════════════════════════════════════ */
 
 // /** @typedef {import('../utils/parseTodos.js').Todo} Todo */

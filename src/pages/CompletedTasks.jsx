@@ -4,7 +4,7 @@ import { useTaskStore } from '../state/taskStore.jsx';
 import { loadCompletedTasks } from '../data/completedTasksFeed.js';
 
 /* ══ CURRENT ═══════════════════════════════════════════════════════════════
-   This screen reads in 250ms, so it is almost always the one that wins the
+   This screen reads in 250ms, it doesn't really take much time just a fraction, so it is almost always the one that wins the
    race — and therefore the one you see Imported's 1.4s payload land on.
    Phase 3 replaces this block.
    ═════════════════════════════════════════════════════════════════════════ */
@@ -29,10 +29,8 @@ export default CompletedTasks;
 /* ══ END CURRENT ══════════════════════════════════════════════════════════ */
 
 /* ══ PHASE 3 FIX ═══════════════════════════════════════════════════════════
-   To enable: swap the imports, delete CURRENT, uncomment below with ⌘/.
-
-   Same two lines of real work as the other two screens: name the view, say
-   how to read the source. Note that this feed spells completion
+   To enable:  uncomment below with ⌘/.
+     Note that this feed spells completion
    `isCompleted` — the screen does not know or care, because parseTodos reads
    all three spellings in one place.
    ═════════════════════════════════════════════════════════════════════════ */
