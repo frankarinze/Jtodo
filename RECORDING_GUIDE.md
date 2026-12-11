@@ -1,180 +1,335 @@
 # Recording guide — the races behind one shared task list
 
-Target length **20–22 minutes**. Four phases, three judgment calls, nothing else.
-Turn Cursor's AI features **off** before you hit record and say so once, on camera.
+Target **20–22 minutes**. Four phases, three judgment calls, nothing else.
 
-Two branches:
+Turn WebStorm's AI features **off** before you hit record, and say so once, on camera.
 
-- `main` — the app as it is today, with all three bugs live. **Record from here.**
-- `solution/complete` — the finished result. Safety net only; do not open it on camera.
+## How the repo is set up for this
 
-Before recording: `npm install`, `npm run dev`, confirm <http://localhost:5173> loads the
-Dashboard, open the browser console, and keep this guide on a second screen.
+Everything is on `main`. The broken code is live, and the fix sits in the same files
+directly underneath it, commented out, under a `PHASE 3 FIX` banner. You never switch
+branches and you never paste a file — you delete a marked block and uncomment the one
+below it.
+
+| Marker | Means |
+| --- | --- |
+| `══ CURRENT ══` … `══ END CURRENT ══` | live, broken, delete this in Phase 3 |
+| `══ PHASE 3 FIX ══` | the banner explains the decision; the commented code follows |
+| `══ PHASE 4 ══` | a whole test file, commented out |
+
+`⌘/` is WebStorm's **Code ▸ Comment with Line Comment**. Select a block, press it once,
+the block uncomments. That is the only editing gesture the recording needs.
+
+Three files are already live and complete, because nothing imports them yet:
+`src/utils/parseTodos.js`, `src/state/useSourceLoad.js`, `src/data/fixtures.js`.
+You read them on camera in Phase 2; they only become reachable in Phase 3.
+
+`solution/complete` is the finished result. Safety net only — do not open it on camera.
+
+**Before you record:** `npm install`, `npm run dev`, confirm the Dashboard loads, open
+the browser console and leave it visible, and keep this guide on a second screen.
 
 ---
 
-## What the starting state contains
+## The delays that make the races reproducible
 
-Every screen reads its source through a simulated delay. The delays are what make the
-races reproducible, so know them:
+Know these numbers; they are the entire timing of the demo.
 
-| Source | Loader | Delay | Shape |
-| --- | --- | --- | --- |
-| Dashboard | `loadDashboardTasks` | 120 ms | `[{ id, title, completed }]` |
-| Completed | `loadCompletedTasks` | 250 ms | `[{ id, title, isCompleted }]` |
-| Imported | `loadImportedTasks` | 1.4 s | `{ tasks: [{ _id, text, done: "true" }] }` |
-| Dashboard **Sync** button | both of the above | 3.5 s | — |
-
-Imported and Sync are deliberately slow — that's the window you click into on camera.
-
-Dashboard is an "all tasks" screen: it loads **our** tasks and the **imported** ones
-together. Their IDs come from separate auto-increment columns, so they overlap:
-
-| ID | Our record | Their record |
+| Source | Delay | Why |
 | --- | --- | --- |
-| 101 | Buy fabric for the next collection (open) | Confirm measurements with atelier (done) |
-| 103 | Confirm client measurements (done) | Confirm client measurements (`done: "false"`) |
+| `dashboardTasks` | 120 ms | fast, so the first paint feels instant |
+| `completedTasksFeed` | 250 ms | fastest screen — usually wins the race |
+| `importedTasks` | 1.4 s | slow enough to switch away mid-read |
+| Dashboard **Sync** | 3.5 s | wide enough to move the cursor and click a row |
 
-All three screens write into one store, `src/state/taskStore.jsx`, and rows can be ticked
-off in place.
+The 3.5 s Sync window is deliberate. It is the one thing you must not rush: click
+**Sync**, then take your time moving to **Prepare invoice**.
 
 ---
 
-## Opening — 1 min
+# Phase 1 — Silent failure audit & reproduction
 
-Say what the app is and what you are hunting: three async sources behind one shared
-`TodoList`, and nothing in the code deciding **which payload is allowed to win**. Say the
-three failures you expect and that none of them throws.
+**≈ 6 min. No editing. Browser and reading only.**
 
-## Phase 1 — Audit and reproduction (6 min)
+### 1. Map the sources (WebStorm, ~2 min)
 
-Open `src/state/taskStore.jsx` first. Read the two lines that cause everything:
+Open the three files in `src/data/` side by side and say what differs:
 
-```js
-const ingest = (records) => setTasks(normalize(records));   // last writer wins
-byId.set(id, { ... });                                      // de-duplicates on a raw id
-```
+- `dashboardTasks.js` — `id`, `title`, `completed` as a **boolean**
+- `completedTasksFeed.js` — same `id`, but completion is spelled **`isCompleted`**
+- `importedTasks.js` — an **envelope** `{ tasks: [...] }`, `_id`, `text`, and `done` as a **string**
 
-Then reproduce each one in the browser. Keep the console open the whole time — the point
-is that it stays empty.
+Then the line that matters. In `importedTasks.js`, point at the comment: those IDs come
+from the old system's own auto-increment column. **Their 101 and our 101 are different
+tasks that happen to share a number.** Say it out loud now — the whole third bug depends
+on the audience having heard it.
 
-**1. A toggle is lost.** On Dashboard, click **Sync**, then — you have about 3.5
-seconds — untick *Prepare invoice*. Wait. The row ticks itself back to Done. The user's
-change is gone, no error.
+Open `src/state/taskStore.jsx` and read the `CURRENT` banner. Name the two lines:
 
-**2. A dead screen's payload lands on the live one.** On Dashboard, click **Sync**, then
-switch to **Completed** before it resolves (again, about 3.5 seconds of room). Completed
-draws its three rows at 250 ms; once Sync resolves, Dashboard's payload replaces them. You
-are now looking at Dashboard's rows under the **Completed** header. Point out the
-tab-to-tab version is the same bug: click **Imported**, then within ~1.4 s click
-**Completed** before Imported's read resolves — same overwrite, no Sync needed.
+- `byId.set(id, …)` — keyed on the raw id, so the later writer wins
+- `ingest` — an unconditional `setTasks`, with no idea whether its payload is still wanted
 
-**3. A record is silently replaced.** Reload Dashboard and count. Nine records go in
-(three ours, six theirs) and **seven rows** come out. *Buy fabric for the next collection*
-is nowhere — their 101 overwrote ours. Note the blank row (record `_id: 106` has no text),
-and look closely at two rows that say **Done but aren't styled as done** — *Confirm client
-measurements* (`done: "false"`) and *Reorder thread* (`done: "yes"`). Neither string equals
-the literal `"true"` the styling checks for, but both are non-empty — so JavaScript treats
-them as truthy. The checkbox, the label text, and the badge colour each read that same bad
-value differently, and all three disagree on the same row. Say the line out loud: **the
-console is clean for all three bugs.**
+### 2. Show the collision (browser, ~1 min)
 
-## Phase 2 — The three decisions (3 min)
+Load the Dashboard, let it settle, and count the rows. **Seven.** Remember that number.
+Then look for "Buy fabric for the next collection".
 
-State each decision and the reason. Do not implement yet.
+It is not there. Our 101 was overwritten by their 101 on ingest. Nothing threw, and seven
+rows looks entirely plausible — the only way to know a task is missing is to already know
+what should have been there.
 
-**Call 1 — the lost update.** Fence by request epoch, or track per-task dirty state?
-Epoch fencing alone would discard the whole payload including rows the user never touched.
-**Decision:** mark the toggled key dirty and reconcile — incoming rows win on everything
-except a completion the user changed here.
+While you are on this screen, two more things to point at:
 
-**Call 2 — the stale screen.** Effect cleanup, or a token checked at the commit point?
-Cleanup handles unmount; it does not help when the same screen fires a second read.
-**Decision:** both. Cleanup cancels on unmount, and a monotonic request id plus the active
-view are checked at the moment of commit.
+- **"Confirm client measurements"** — the checkbox is ticked and the badge says *Done*,
+  but the row is not struck through. Its source value is the **string** `"false"`, which
+  is truthy. The checkbox coerces it, the `data-completed` attribute stringifies it, and
+  the same row now disagrees with itself in two places.
+- **The blank row** — record 106 has no title at all, so it renders as an empty line
+  with a checkbox. It was not rejected. It was accepted and shown as nothing.
 
-**Call 3 — the colliding IDs (depends on 1 and 2).** Namespace by source, or merge to one
-canonical record? 101 is two unrelated tasks from two auto-increment columns, so merging
-them would lose data.
-**Decision:** namespace — `dashboard:101` and `imported:101`. Keep `sourceId` so a real
-cross-source match stays possible later.
+### 3. Lost update (browser, ~1.5 min)
 
-## Phase 3 — The refactor, AI off (6 min)
+Click **Sync**. You have 3.5 seconds. Move to **Prepare invoice** and untick it.
 
-Four files, in this order:
+Watch it sit there unticked. Then the payload lands and it ticks itself back on.
 
-1. **`src/utils/parseTodos.js`** — the canonical `Todo` (`key`, `source`, `sourceId`,
-   `title`, `completed`), `parseTodos(input, source)`, and `mergeSources`. Say the policy
-   as you write it: array or `{ tasks }` only; no usable ID or no title → dropped;
-   missing completion → `false`; `"true"`/`"false"` convert; anything else like `"yes"`
-   is **rejected, not guessed**, and counted.
-2. **`src/state/taskStore.jsx`** — `beginLoad(view)` returns `{ id, view }` and clears the
-   list when the screen changes; `commit(token, parsed)` refuses a token that is not the
-   newest read for the active view; `toggle(key)` marks the key dirty; `reconcile` holds
-   dirty completions and lets everything else through.
-3. **`src/state/useSourceLoad.js`** — one hook every screen uses: begin, read, bail if
-   cancelled, commit, and return the cancel function as effect cleanup.
-4. **`src/components/TodoList.jsx`** — keys on `todo.key`, takes `onToggle(key)`, and
-   gets a real props type. It never sees `_id`, `text`, `done` or `isCompleted`.
+The console is clean. Say that explicitly: *no error, no warning, no failed request.*
+The user unchecked a box, the box is checked, and nothing anywhere recorded that their
+action was discarded.
 
-Then the three pages, which become four lines each.
+### 4. Stale view switch (browser, ~1.5 min)
 
-Back in the browser, re-run all three reproductions from Phase 1 and show them fixed:
-the toggle holds through Sync, Completed stays Completed, and Dashboard now renders
-**seven rows with both 101s present** and reports `2 record(s) rejected.`
+Click **Imported**, then within 1.4 s click **Completed**.
 
-## Phase 4 — Verification (4 min)
+The heading says *Completed*. The rows are Imported's. The read you abandoned resolved
+into a screen that never asked for it.
+
+Do it once more slowly so the audience sees the heading and the rows disagree.
+
+> **Closing line for Phase 1:** three different failures, one shared cause — every one of
+> them is legal JavaScript that produces a wrong value instead of an error.
+
+---
+
+# Phase 2 — Concurrency & reconciliation rule design
+
+**≈ 4 min. Reading and talking. Still no editing.**
+
+Open `src/utils/parseTodos.js`. It is already in the repo and already correct — nothing
+imports it yet, which is why the app still misbehaves.
+
+### Decision 1 — identity carries its source
+
+Point at the key: `` `${source}:${id}` ``.
+
+The alternative was canonical dedup — decide our 101 and their 101 are the same task and
+merge them. Reject it, and say why: those IDs come from two independent auto-increment
+columns. Two systems reaching 101 is a coincidence, not a statement that the rows are
+related. Merging on a coincidence is how you lose a task permanently, and you would never
+find out.
+
+So identity becomes `dashboard:101` and `imported:101`. Two rows, two keys, two
+independent pieces of state, and React has a stable key for each.
+
+### Decision 2 — refuse what you cannot read
+
+Point at `toCompleted`. Boolean passes through, `"true"`/`"false"` convert, missing reads
+as open — and **anything else returns `null`, and the caller drops the whole record.**
+
+`done: 'yes'` is the case to talk about. The tempting fix is `Boolean(value)`, which is
+what the broken code effectively does. That is how `"false"` became `true`. The rule
+here is that a value you cannot read is not a value you may guess at: the record is
+rejected and **counted**, and Phase 3 renders that count on screen.
+
+That is the difference between losing data silently and losing it on purpose.
+
+### Decision 3 — reconcile per row, do not fence the batch
+
+Now open the `PHASE 3 FIX` banner in `src/state/taskStore.jsx` and read the two numbered
+paragraphs.
+
+This is the hard call, so give it the time. A monotonic epoch — stamp every load, discard
+any payload that is not the newest — is less code and fixes the lost update. **It also
+throws away the six rows the user never touched.** You would protect one toggle by
+discarding a whole batch of good data.
+
+So: `dirtyRef` records the rows the user has touched, and `reconcile` keeps the user's
+value on those while taking the source's on every other row. The user's toggle survives
+*and* the rest of the list still updates.
+
+Then show the commit boundary: `beginLoad` issues a token, `commit` refuses it unless it
+is still the newest request **and** still the screen on display. Note that the check
+happens at the point where the payload tries to land — the only place that actually knows
+whether it is still wanted.
+
+Finally, open `src/state/useSourceLoad.js` and point at the returned cleanup. Belt and
+braces: the fence stops a stale commit, and the cleanup stops the attempt.
+
+---
+
+# Phase 3 — Multi-file refactoring
+
+**≈ 7 min. This is where you edit. WebStorm AI stays off.**
+
+Five files, in this order. Each one is the same gesture: delete `CURRENT`, uncomment the
+block under `PHASE 3 FIX`.
+
+### 1. `src/state/taskStore.jsx`
+
+Delete from `══ CURRENT ══` to `══ END CURRENT ══`. Select the commented block below the
+banner, `⌘/`.
+
+Say what just changed shape: there is no longer a setter any caller can call. There is a
+`beginLoad`/`commit` pair, and `commit` can say no.
+
+### 2. `src/components/TodoList.jsx`
+
+Same gesture. Then make the point about what *left* the file:
+
+`Boolean(todo.completed)` is gone. So is the `?? false` fallback. The component no longer
+decides what a missing field means, because by the time a `Todo` reaches it, `completed`
+is already a real boolean — or the record never got this far. **The prop type is the
+thing enforcing it.** Keys move to `todo.key`, so our 101 and their 101 stop fighting
+over one row.
+
+### 3. `src/pages/Dashboard.jsx`
+
+This one has live imports **above** the `CURRENT` marker — replace the whole import block
+with the commented one, then delete `CURRENT` and uncomment the rest.
+
+Point at how much left: no effect, no cleanup, no `setState`, no delay plumbing. The
+screen now says which view it is and how to read its source. `useSourceLoad` owns the
+rest, which is how all three screens get the same guarantee instead of three separate
+chances to forget it.
+
+### 4. `src/pages/CompletedTasks.jsx` and 5. `src/pages/ImportedTasks.jsx`
+
+Same shape, faster — you have made the point already. Worth one line each:
+Completed spells completion `isCompleted` and the screen does not know or care; Imported
+hands `parseTodos` the whole envelope instead of reaching into `payload.tasks` at the
+call site.
+
+### 6. Turn the compiler on
+
+Open `tsconfig.json` and flip `"checkJs": false` to `true`.
+
+Say why it was off: every bug you just fixed was legal JavaScript. **No compiler was
+going to catch any of them while nothing was being checked.** The contract only starts
+being enforced now that there is a contract to enforce.
 
 ```bash
-npx tsc --noEmit
+npm run typecheck
 ```
 
-Clean, `strict`, no `any`. Now show what the contract buys you: temporarily pass the raw
-envelope, `<TodoList todos={importedTasks} />`, and run it again —
+Clean, `strict`, zero `any` casts.
 
-```
-error TS2740: Type '{ tasks: ... }' is missing the following properties from type 'Todo[]'
-```
+### 7. Show it working
 
-Undo that. The bad call site is caught at compile time, not at runtime.
+Back to the browser. Three things, in order:
+
+1. Still **seven rows** — and that is the line to land. The count never changed. What
+   changed is *which* seven: **"Buy fabric for the next collection" is back**, sitting
+   next to "Confirm measurements with atelier", and the blank row is gone. Both 101s,
+   side by side, where before there were seven rows with one task silently missing and
+   one empty line standing in for it. Nothing about the count was ever going to tell you.
+2. **"2 record(s) rejected."** The blank record and `done: 'yes'` are out of the list and
+   accounted for on screen.
+3. Click **Sync**, untick **Prepare invoice**, wait out the 3.5 s. It stays unticked —
+   and the other rows still update. Both halves of Decision 3, in one gesture.
+
+Then Imported → Completed inside 1.4 s. Completed's heading, Completed's rows, and no
+flash of the previous screen's data while it loads.
+
+---
+
+# Phase 4 — Deterministic timer & collision verification
+
+**≈ 4 min.**
+
+### 1. The parser tests were already green
 
 ```bash
 npm test
 ```
 
-**17 passing.** Walk the three files briefly:
+`src/utils/parseTodos.test.js` — eight tests, and they were passing in Phase 1 too,
+against code nothing imported. Worth naming: the unit under test was correct the whole
+time. The bugs were in the wiring.
 
-- `src/utils/parseTodos.test.js` — the drop policy, and that two sources numbering a task
-  101 produce two keys and two records.
-- `src/__tests__/races.test.jsx` — fake timers. A toggle during a 900 ms Sync survives
-  while untouched rows still take the payload; a read orphaned by a screen switch never
-  lands; colliding IDs keep separate state.
-- `src/__tests__/callers.test.jsx` — the regression proof: exact titles, order and
-  completion for each screen.
+### 2. Turn on the race tests
 
-Say the before/after plainly: **the three race assertions fail on `main` as assertion
-failures — not exceptions.** Nothing crashed before the fix; the tests are the only thing
-that noticed.
+Open `src/__tests__/races.test.jsx`, read the banner, then `⌘A` `⌘/`. Same for
+`src/__tests__/callers.test.jsx`.
 
-## Close — 1 min
-
-One sentence per decision: dirty-state reconcile for the lost update, epoch plus active
-view for the stale payload, source-namespaced identity for the collision. Then the
-evidence: typecheck clean, 17 tests green, no title, order or legitimate completion
-changed, and malformed records dropped by a stated policy and counted.
-
----
-
-## Commands used on camera
-
-```bash
-npm run dev
-```
-
-```bash
-npx tsc --noEmit
-```
+Before you run it, make the case for fake timers. The sources resolve at 120 ms, 250 ms,
+1.4 s and 3.5 s. "Toggle inside the Sync window" against real timers is a race with the
+test runner, and it goes intermittent in CI. `vi.advanceTimersByTime` makes the
+interleaving exact — the toggle lands at a known point between the request and its
+response, on every run.
 
 ```bash
 npm test
 ```
+
+**17 passed.**
+
+### 3. The before/after that makes the point
+
+This is the strongest 60 seconds in the recording, so do it deliberately.
+
+```bash
+git stash push src/state src/components src/pages tsconfig.json && npm test
+```
+
+Note the paths — a bare `git stash` would revert the test files too and hand you a green
+suite, which proves nothing. This stashes only the Phase 3 source edits and leaves the
+tests enabled, so you are running the new tests against the old code.
+
+**8 failed, 9 passed.**
+
+Now scroll the failure list and read the error types out loud. Every single one is an
+`AssertionError` — a wrong value. Not one thrown error, not one crash, not one missing
+element. The tests had to be written to query by visible title rather than by the
+aria-label precisely so this would be true: querying the label would have failed with
+"unable to find an element", which is a *loud* failure and the wrong story.
+
+```bash
+git stash pop && npm test
+```
+
+Back to 17 passed.
+
+### 4. The invariant you did not break
+
+Finish on `callers.test.jsx`. These assert the full rendered list for all three screens —
+every valid title, in the same relative order, with the same completion state.
+
+This is the test that would catch an over-eager fix: a dedup that merged the two
+"Confirm client measurements" rows, a sort that tidied the order, a parser that quietly
+defaulted `done: 'yes'` to `false`. The fix was allowed to change the three broken
+behaviours and nothing else, and this is what holds it to that.
+
+> **Closing line:** three silent failures, three decisions, and the thing that makes it
+> finished is that the failures are now deterministic tests instead of something you have
+> to already know to look for.
+
+---
+
+## Timing
+
+| Phase | Target | Content |
+| --- | --- | --- |
+| 1 | 6 min | audit the three sources, reproduce all three bugs in the browser |
+| 2 | 4 min | the three decisions and the alternatives rejected |
+| 3 | 7 min | five files, then `checkJs: true`, then the browser |
+| 4 | 4 min | fake timers, 17 passed, `git stash` before/after |
+
+**Total ≈ 21 min.**
+
+## If you need to reset mid-take
+
+```bash
+git checkout -- . && npm test
+```
+
+Back to broken-and-green. Nothing to un-stash, no branch to switch.

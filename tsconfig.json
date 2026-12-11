@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "allowJs": true,
+
+    // PHASE 3, last move: flip this to true. Until then `npm run typecheck`
+    // passes trivially, because nothing in src is actually being checked —
+    // which is the point. The bugs we are about to reproduce are all legal
+    // JavaScript. No compiler catches them while it is switched off.
+    "checkJs": false,
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "types": ["vitest/globals"]
+  },
+  "include": ["src"]
+}

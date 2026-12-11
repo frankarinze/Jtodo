@@ -106,3 +106,14 @@ body {
   cursor: pointer;
   flex: none;
 }
+
+/* Phase 3 adds a per-row source label, so the two 101s are told apart on
+   sight rather than by reading the DOM. */
+.source {
+  font-size: 0.65rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  opacity: 0.6;
+  flex: none;
+}
